@@ -1,7 +1,7 @@
 {
   "name": "recall-flashcards",
   "productName": "Recall",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Spaced-repetition flashcards with easy NotebookLM import",
   "main": "main.js",
   "author": "Recall",

@@ -6,9 +6,9 @@ Built so getting cards out of NotebookLM is one paste.
 
 ## Install
 
-**Portable (no install):** run `Recall-Portable-1.0.0.exe`. Windows SmartScreen will warn you because the app isn't code-signed. Click **More info**, then **Run anyway**.
+**Portable (no install):** run `Recall-Portable-1.0.1.exe`. Windows SmartScreen will warn you because the app isn't code-signed. Click **More info**, then **Run anyway**.
 
-**Zip:** extract `Recall-1.0.0-win.zip` anywhere and run `Recall.exe`.
+**Zip:** extract `Recall-1.0.1-win.zip` anywhere and run `Recall.exe`.
 
 **Proper installer (recommended for daily use):** on a Windows PC with [Node.js](https://nodejs.org) installed, run these in this folder:
 
@@ -17,7 +17,7 @@ npm install
 npm run dist
 ```
 
-That produces `dist\Recall Setup 1.0.0.exe`, which adds Start Menu and desktop shortcuts and an uninstaller.
+That produces `dist\Recall Setup 1.0.1.exe`, which adds Start Menu and desktop shortcuts and an uninstaller.
 
 To run from source without building: `npm install` then `npm start`.
 
