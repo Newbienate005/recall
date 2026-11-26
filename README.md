@@ -27,9 +27,9 @@ To run from source without building: `npm install` then `npm start`.
    > Make 30 flashcards from my sources. Output ONLY lines in the format: question | answer. One card per line, no numbering, no headings. Use `backticks` for commands.
 2. Copy the reply, open **Paste import** in Recall, and paste it in.
 3. Check the preview. Red rows couldn't be parsed and yellow rows are duplicates. Fix or delete rows, then click **Import**.
-4. Paste the notebook URL into the deck's **Source link** (⚙ next to the deck name). The deck then gets an **Open source ↗** button.
+4. Paste the notebook URL into the deck's **Source link** (the sliders icon next to the deck name). The deck then gets an **Open source** button.
 
-Formats the paste box recognises: `q | a`, tab-separated (copied from a table or spreadsheet), `Q:`/`A:` blocks, `Front:`/`Back:` blocks, CSV, and markdown tables. Click **Formats & NotebookLM tips** in the app for the details.
+Formats the paste box recognises: `q | a`, tab-separated (copied from a table or spreadsheet), `Q:`/`A:` blocks, `Front:`/`Back:` blocks, CSV, and markdown tables. Click **Formats and NotebookLM tips** in the app for the details.
 
 ## Keys
 
