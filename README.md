@@ -1,10 +1,12 @@
-# Recall — spaced-repetition flashcards for Windows
+# Recall
 
-Flashcards with SM-2 scheduling, built so importing cards from NotebookLM is a single paste.
+Spaced-repetition flashcards for Windows.
+
+Built so getting cards out of NotebookLM is one paste.
 
 ## Install
 
-**Portable (no install):** run `Recall-Portable-1.0.0.exe`. Windows SmartScreen will warn you because the app isn't code-signed. Click **More info → Run anyway**.
+**Portable (no install):** run `Recall-Portable-1.0.0.exe`. Windows SmartScreen will warn you because the app isn't code-signed. Click **More info**, then **Run anyway**.
 
 **Zip:** extract `Recall-1.0.0-win.zip` anywhere and run `Recall.exe`.
 
@@ -19,7 +21,7 @@ That produces `dist\Recall Setup 1.0.0.exe`, which adds Start Menu and desktop s
 
 To run from source without building: `npm install` then `npm start`.
 
-## NotebookLM → Recall in 30 seconds
+## Importing from NotebookLM
 
 1. In your notebook's chat, ask:
    > Make 30 flashcards from my sources. Output ONLY lines in the format: question | answer. One card per line, no numbering, no headings. Use `backticks` for commands.

@@ -1,4 +1,4 @@
-/* Recall — renderer. Plain JS, no framework. All user text is escaped via esc(). */
+/* Recall renderer. Plain JS, no framework. All user text is escaped via esc(). */
 (function () {
   'use strict';
 
@@ -8,6 +8,24 @@
   const $$ = s => Array.from(document.querySelectorAll(s));
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
   const now = () => Date.now();
+
+  // Line icons (Lucide-style, 24px grid, stroke = currentColor). Unicode symbols render inconsistently on Windows.
+  const ICONS = {
+    home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+    paste: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    chart: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+    pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+    undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+    swap: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'
+  };
+  const icon = (n, title) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="${title ? 'false' : 'true'}">${title ? `<title>${title}</title>` : ''}${ICONS[n]}</svg>`;
 
   let data = null;
   let route = { view: 'home' };
@@ -54,7 +72,7 @@
       ['How do I import cards from NotebookLM?', 'Ask NotebookLM for flashcards as `question | answer` lines (or a table), copy, then use **Paste import**.'],
       ['Show a code block on a card', '```\ninterface g0/1\n ip address 10.0.0.1 255.255.255.0\n no shutdown\n```'],
       ['Private IPv4 ranges', '| Range | CIDR |\n|---|---|\n| 10.0.0.0 – 10.255.255.255 | /8 |\n| 172.16.0.0 – 172.31.255.255 | /12 |\n| 192.168.0.0 – 192.168.255.255 | /16 |'],
-      ['What is **Cram mode** for?', 'Drilling a whole deck or tag ignoring the schedule — e.g. the night before an exam. It does not change your review dates.']
+      ['What is **Cram mode** for?', 'Going through a whole deck or tag regardless of schedule, like the night before an exam. It leaves review dates alone.']
     ].forEach(([f, b], i) => d.cards.push(newCard(deck.id, f, b, ['tutorial'], null, t, i)));
   }
 
@@ -136,27 +154,29 @@
   function renderSidebar() {
     if (route.view === 'study') return;
     const total = due(null).total;
-    const nav = (view, label, extra) => `<button data-act="nav" data-view="${view}" class="${route.view === view ? 'active' : ''}">${label}${extra || ''}</button>`;
+    const nav = (view, ic, label, extra) => `<button data-act="nav" data-view="${view}" class="${route.view === view ? 'active' : ''}">${icon(ic)}${label}${extra || ''}</button>`;
     $('#sidebar').innerHTML = `
-      <div class="brand"><span class="brand-dot"></span>Recall</div>
+      <div class="brand">Recall</div>
       <div class="nav">
-        ${nav('home', 'Home', total ? `<span class="count">${total} due</span>` : '')}
-        ${nav('import', 'Paste import')}
-        ${nav('search', 'Search cards')}
-        ${nav('stats', 'Stats')}
-        ${nav('settings', 'Settings')}
+        ${nav('home', 'home', 'Today', total ? `<span class="count">${total}</span>` : '')}
+        ${nav('import', 'paste', 'Paste import')}
+        ${nav('search', 'search', 'Search')}
+        ${nav('stats', 'chart', 'Stats')}
+        ${nav('settings', 'sliders', 'Settings')}
       </div>
-      <div class="side-head">Decks <button class="icon-btn" data-act="new-deck" title="New deck" aria-label="New deck">＋</button></div>
+      <div class="side-head">Decks <button class="icon-btn" data-act="new-deck" title="New deck" aria-label="New deck">${icon('plus')}</button></div>
       <div class="tree">
         ${tree().map(({ deck, depth }) => {
           const n = due(deck.id).total;
           return `<button class="deck-link ${route.view === 'deck' && route.deckId === deck.id ? 'active' : ''}" data-act="open-deck" data-id="${deck.id}" style="padding-left:${10 + depth * 16}px" title="${esc(deckPath(deck))}">
             <span class="name">${esc(deck.name)}</span>${n ? `<span class="due">${n}</span>` : ''}</button>`;
-        }).join('') || '<div class="muted small" style="padding:8px 10px">No decks yet</div>'}
+        }).join('') || '<div class="muted small" style="padding:6px 10px">None yet</div>'}
       </div>`;
   }
 
-  const countsCells = s => `<td class="num n-new">${s.new || '·'}</td><td class="num n-learn">${s.learning || '·'}</td><td class="num n-rev">${s.review || '·'}</td>`;
+  const num = (n, cls) => n ? `<td class="num ${cls}">${n}</td>` : '<td class="num faint">0</td>';
+  const countsCells = s => num(s.new, 'n-new') + num(s.learning, 'n-learn') + num(s.review, 'n-rev');
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
   /* ---------------- Home ---------------- */
   function viewHome() {
@@ -166,42 +186,34 @@
     const today = data.reviews.filter(r => SRS.dayKey(r.t) === todayKey).length;
     const rows = tree();
     $('#main').innerHTML = `<div class="page">
-      <div class="hero card-panel">
-        <div>
-          <div class="muted small" style="font-weight:600;text-transform:uppercase;letter-spacing:.06em">Due today</div>
-          <div class="big-num">${total.total}</div>
-          <div class="small muted"><span class="n-new">${total.new} new</span> · <span class="n-learn">${total.learning} learning</span> · <span class="n-rev">${total.review} review</span></div>
-        </div>
-        <div class="stack" style="gap:6px">
-          <button class="btn primary big" data-act="study-all" ${total.total ? '' : 'disabled'}>Start today's review</button>
-          <span class="small muted">${shortcutLabel() ? `Shortcut: <span class="kbd">${esc(shortcutLabel())}</span> from anywhere` : ''}</span>
-        </div>
-        <div class="spacer"></div>
-        <div class="stat"><div class="label">Streak</div><div class="value">${st.days}<span class="small muted"> day${st.days === 1 ? '' : 's'}</span></div><div class="sub">${st.doneToday ? 'Done today ✓' : st.days ? 'Review today to keep it' : 'Start one today'}</div></div>
-        <div class="stat"><div class="label">Reviewed today</div><div class="value">${today}</div></div>
-      </div>
+      <section class="today">
+        ${total.total ? `
+          <h1><span class="big-num">${total.total}</span> ${total.total === 1 ? 'card' : 'cards'} due today</h1>
+          <p class="muted">${[total.new && plural(total.new, 'new card'), total.learning && `${total.learning} learning`, total.review && plural(total.review, 'review')].filter(Boolean).join(', ')}</p>
+          <div class="row"><button class="btn primary big" data-act="study-all">Start review</button>${shortcutLabel() ? `<span class="small muted">or press <span class="kbd">${esc(shortcutLabel())}</span> from any app</span>` : ''}</div>`
+        : `<h1>Nothing due today</h1><p class="muted">${data.cards.length ? 'Come back tomorrow, or cram a deck if you have an exam.' : 'Paste some cards in to get started.'}</p>`}
+        <p class="small muted today-meta">${st.days ? `${plural(st.days, 'day')} in a row${st.doneToday ? '' : ', review today to keep it going'}` : 'No streak yet'}${today ? ` · ${today} reviewed today` : ''}</p>
+      </section>
 
-      <div class="page-head" style="margin-top:26px"><h1 style="font-size:19px">Decks</h1><div class="spacer"></div>
-        <button class="btn" data-act="cram-setup">Cram…</button>
-        <button class="btn" data-act="nav" data-view="import">Paste import</button>
-        <button class="btn primary" data-act="new-deck">New deck</button></div>
+      <div class="page-head section-head"><h2>Decks</h2><div class="spacer"></div>
+        <button class="btn" data-act="cram-setup">Cram</button>
+        <button class="btn" data-act="new-deck">New deck</button></div>
       ${rows.length ? `<div class="card-panel" style="padding:6px 8px"><table class="list">
         <thead><tr><th>Deck</th><th class="num">New</th><th class="num">Learn</th><th class="num">Due</th><th class="num">Accuracy</th><th></th></tr></thead>
         <tbody>${rows.map(({ deck, depth }) => {
           const s = due(deck.id);
           const acc = deckAccuracy(deck.id);
           return `<tr class="clickable" data-act="open-deck" data-id="${deck.id}">
-            <td><span class="indent" style="width:${depth * 18}px"></span>${depth ? '<span class="muted">↳ </span>' : ''}<b>${esc(deck.name)}</b></td>
+            <td><span class="indent" style="width:${depth * 20}px"></span><span class="${depth ? '' : 'strong'}">${esc(deck.name)}</span></td>
             ${countsCells(s)}
-            <td class="num">${acc == null ? '<span class="muted">—</span>' : acc + '%'}</td>
+            <td class="num ${acc == null ? 'faint' : ''}">${acc == null ? 'n/a' : acc + '%'}</td>
             <td class="num" style="white-space:nowrap">
-              ${deck.sourceLink ? `<button class="btn sm" data-act="open-source" data-id="${deck.id}" title="${esc(deck.sourceLink)}">Open source ↗</button>` : ''}
-              <button class="btn sm ${s.total ? 'primary' : ''}" data-act="study-deck" data-id="${deck.id}" ${s.total ? '' : 'disabled'}>Study</button>
+              ${deck.sourceLink ? `<button class="btn sm ghost" data-act="open-source" data-id="${deck.id}" title="Open ${esc(deck.sourceLink)}">Source ${icon('external')}</button>` : ''}
+              <button class="btn sm" data-act="study-deck" data-id="${deck.id}" ${s.total ? '' : 'disabled'}>Study</button>
             </td></tr>`;
         }).join('')}</tbody></table></div>`
-        : `<div class="card-panel empty"><p style="font-size:17px;color:var(--text)">No decks yet.</p>
-           <p>Create a deck, or paste flashcards straight from NotebookLM.</p>
-           <div class="row" style="justify-content:center"><button class="btn primary" data-act="nav" data-view="import">Paste import</button><button class="btn" data-act="new-deck">New deck</button><button class="btn ghost" data-act="add-sample">Add a sample deck</button></div></div>`}
+        : `<div class="card-panel empty"><p>No decks yet. Paste cards from NotebookLM, or make a deck and add cards by hand.</p>
+           <div class="row" style="justify-content:center"><button class="btn primary" data-act="nav" data-view="import">Paste import</button><button class="btn" data-act="new-deck">New deck</button><button class="btn ghost" data-act="add-sample">Add the sample deck</button></div></div>`}
     </div>`;
   }
 
@@ -227,19 +239,18 @@
     $('#main').innerHTML = `<div class="page">
       <div class="page-head">
         <h1>${parent ? `<span class="crumb">${esc(deckPath(parent))} › </span>` : ''}${esc(deck.name)}</h1>
-        <button class="icon-btn" data-act="edit-deck" data-id="${deck.id}" title="Deck settings" aria-label="Deck settings">⚙</button>
+        <button class="icon-btn" data-act="edit-deck" data-id="${deck.id}" title="Deck settings" aria-label="Deck settings">${icon('sliders')}</button>
         <div class="spacer"></div>
-        ${deck.sourceLink ? `<button class="btn" data-act="open-source" data-id="${deck.id}" title="${esc(deck.sourceLink)}">Open source ↗</button>` : `<button class="btn ghost" data-act="edit-deck" data-id="${deck.id}">Add source link</button>`}
+        ${deck.sourceLink ? `<button class="btn" data-act="open-source" data-id="${deck.id}" title="${esc(deck.sourceLink)}">Open source ${icon('external')}</button>` : `<button class="btn ghost" data-act="edit-deck" data-id="${deck.id}">Add source link</button>`}
         <button class="btn primary" data-act="study-deck" data-id="${deck.id}" ${s.total ? '' : 'disabled'}>Study ${s.total ? `(${s.total})` : ''}</button>
       </div>
       <div class="row" style="margin-bottom:6px">
-        <span class="small"><span class="n-new">${s.new} new</span> · <span class="n-learn">${s.learning} learning</span> · <span class="n-rev">${s.review} review</span> due today
-        <span class="muted"> · limits ${deck.newPerDay} new / ${deck.reviewsPerDay} reviews per day</span></span>
+        <span class="small muted">Due today: ${s.new} new, ${s.learning} learning, ${plural(s.review, 'review')}. Daily limit ${deck.newPerDay} new, ${deck.reviewsPerDay} reviews.</span>
         <div class="spacer"></div>
         <button class="btn sm" data-act="add-card" data-id="${deck.id}">Add card</button>
         <button class="btn sm" data-act="import-into" data-id="${deck.id}">Paste import</button>
         <button class="btn sm" data-act="cram-deck" data-id="${deck.id}">Cram</button>
-        <button class="btn sm" data-act="new-subdeck" data-id="${deck.id}">New sub-deck</button>
+        <button class="btn sm" data-act="new-subdeck" data-id="${deck.id}">Add sub-deck</button>
         <button class="btn sm" data-act="export-csv" data-id="${deck.id}">Export CSV</button>
       </div>
       <div class="tabs">
@@ -278,11 +289,11 @@
       <td><div class="cell-clip">${esc(Fmt.plain(c.front))}</div></td>
       <td><div class="cell-clip muted">${esc(Fmt.plain(c.back))}</div></td>
       ${showDeck ? `<td class="small muted">${esc(deckPath(deckById(c.deckId)) || '')}</td>` : ''}
-      <td>${c.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}${c.reverse ? '<span class="tag" title="Also tested back → front">⇄</span>' : ''}</td>
+      <td>${c.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}${c.reverse ? `<span class="tag" title="Also tested back to front">${icon('swap')}</span>` : ''}</td>
       <td class="small">${stateLabel(c.srs)}</td>
       <td style="white-space:nowrap">
-        <button class="icon-btn" data-act="toggle-flag" data-id="${c.id}" title="${c.flagged ? 'Unflag' : 'Flag as confusing'}">${c.flagged ? '<span class="badge flag">confusing</span>' : '⚑'}</button>
-        <button class="icon-btn" data-act="delete-card" data-id="${c.id}" title="Delete card" aria-label="Delete card">✕</button>
+        <button class="icon-btn ${c.flagged ? 'on' : ''}" data-act="toggle-flag" data-id="${c.id}" title="${c.flagged ? 'Flagged as confusing. Click to clear' : 'Flag as confusing'}" aria-label="Flag">${icon('flag')}</button>
+        <button class="icon-btn" data-act="delete-card" data-id="${c.id}" title="Delete card" aria-label="Delete card">${icon('x')}</button>
       </td></tr>`).join('') + (cards.length > limit ? `<tr><td colspan="6" style="text-align:center"><button class="btn sm" data-act="more">Show more (${cards.length - limit} hidden)</button></td></tr>` : '');
   }
 
@@ -294,22 +305,22 @@
     const tags = uniq(all.flatMap(c => c.tags)).sort();
     $('#deck-tab').innerHTML = `
       <div class="row" style="margin-bottom:12px">
-        <input type="search" id="card-search" placeholder="Search…   try tag:exam1  is:flagged  is:due  is:new" value="${esc(route.q || '')}" style="flex:1;min-width:260px">
+        <input type="search" id="card-search" placeholder="Search this deck (tag:exam1, is:flagged, is:due, is:new)" value="${esc(route.q || '')}" style="flex:1;min-width:260px">
         <select id="quick-filter" aria-label="Quick filter">
-          <option value="">Quick filter…</option>
-          <option value="is:flagged">Confusing (flagged)</option><option value="is:due">Due</option><option value="is:new">New</option><option value="is:reverse">Reverse cards</option>
+          <option value="">Filter</option>
+          <option value="is:flagged">Flagged confusing</option><option value="is:due">Due</option><option value="is:new">New</option><option value="is:reverse">Reverse cards</option>
           ${tags.map(t => `<option value="tag:${esc(t)}">Tag: ${esc(t)}</option>`).join('')}
         </select>
         ${hasSub ? `<label class="check small"><input type="checkbox" id="incl-sub" ${route.noSub ? '' : 'checked'}> Include sub-decks</label>` : ''}
       </div>
       <div class="row small muted" style="margin-bottom:8px">${list.length} of ${all.length} cards
         <div class="spacer"></div>
-        ${list.length ? `<button class="btn sm" data-act="bulk-tag">Tag these…</button><button class="btn sm" data-act="bulk-reverse">Reverse these</button><button class="btn sm" data-act="cram-filtered">Cram these</button>` : ''}
+        ${list.length ? `<button class="btn sm ghost" data-act="bulk-tag">Add tag</button><button class="btn sm ghost" data-act="bulk-reverse">Add reverse</button><button class="btn sm ghost" data-act="cram-filtered">Cram these</button>` : ''}
       </div>
       ${list.length ? `<div class="card-panel" style="padding:4px 8px"><table class="list">
         <thead><tr><th>Front</th><th>Back</th>${''}<th>Tags</th><th>Status</th><th></th></tr></thead>
         <tbody>${cardRows(list, false)}</tbody></table></div>`
-      : `<div class="card-panel empty">${all.length ? 'No cards match.' : 'This deck is empty. <button class="btn sm primary" data-act="import-into" data-id="' + deck.id + '">Paste import</button> or <button class="btn sm" data-act="add-card" data-id="' + deck.id + '">Add card</button>'}</div>`}`;
+      : `<div class="card-panel empty">${all.length ? 'No cards match.' : 'No cards yet. <button class="btn sm primary" data-act="import-into" data-id="' + deck.id + '">Paste import</button> or <button class="btn sm" data-act="add-card" data-id="' + deck.id + '">Add card</button>'}</div>`}`;
     const si = $('#card-search');
     si.addEventListener('input', debounce(() => { route.q = si.value; route.limit = 0; const pos = si.selectionStart; renderCardsTab(deck); const n = $('#card-search'); n.focus(); n.setSelectionRange(pos, pos); }, 180));
     $('#quick-filter').addEventListener('change', e => { if (e.target.value) { route.q = e.target.value; renderCardsTab(deck); } });
@@ -325,11 +336,11 @@
       <thead><tr><th>When</th><th>Source</th><th>Deck</th><th class="num">Cards left</th><th></th></tr></thead>
       <tbody>${batches.map(b => {
         const left = data.cards.filter(c => c.batchId === b.id).length;
-        return `<tr><td>${esc(new Date(b.createdAt).toLocaleString())}</td><td>${esc(b.label)}</td><td class="small muted">${esc(deckPath(deckById(b.deckId)) || '—')}</td>
+        return `<tr><td>${esc(new Date(b.createdAt).toLocaleString())}</td><td>${esc(b.label)}</td><td class="small muted">${esc(deckPath(deckById(b.deckId)) || '')}</td>
           <td class="num">${left} / ${b.count}</td>
           <td class="num"><button class="btn sm" data-act="view-batch" data-id="${b.id}">View</button> <button class="btn sm danger" data-act="undo-batch" data-id="${b.id}" ${left ? '' : 'disabled'}>Undo import</button></td></tr>`;
       }).join('')}</tbody></table></div>`
-      : '<div class="card-panel empty">No imports into this deck yet.</div>';
+      : '<div class="card-panel empty">Nothing imported into this deck yet.</div>';
   }
 
   function renderDeckStats(deck) {
@@ -344,12 +355,12 @@
     const acc = deckAccuracy(deck.id), acc7 = deckAccuracy(deck.id, 7);
     $('#deck-tab').innerHTML = `
       <div class="grid cols-4">
-        ${statBox('Accuracy (30d)', acc == null ? '—' : acc + '%', acc7 == null ? '' : `Last 7 days: ${acc7}%`)}
+        ${statBox('Accuracy, 30 days', acc == null ? 'n/a' : acc + '%', acc7 == null ? '' : `${acc7}% over the last 7 days`)}
         ${statBox('Reviews', revs.filter(r => !r.cram).length, `${revs.filter(r => r.cram).length} in cram mode`)}
-        ${statBox('Cards', cards.length, `${cards.filter(c => c.flagged).length} flagged confusing`)}
-        ${statBox('Mature', by.mature, `${by.new} new · ${by.learning} learning · ${by.review} young`)}
+        ${statBox('Cards', cards.length, `${cards.filter(c => c.flagged).length} flagged`)}
+        ${statBox('Mature (21+ days)', by.mature, `${by.new} new, ${by.learning} learning, ${by.review} young`)}
       </div>
-      <h3 style="margin:24px 0 10px">Hardest cards in this deck</h3>
+      <h2 class="section-title">Hardest cards</h2>
       ${hardestTable(hardestCards(ids, 15))}`;
   }
 
@@ -362,12 +373,12 @@
     const opts = tree().map(({ deck, depth }) => `<option value="${deck.id}" ${imp.deckId === deck.id ? 'selected' : ''}>${'  '.repeat(depth)}${esc(deck.name)}</option>`).join('');
     $('#main').innerHTML = `<div class="page">
       <div class="page-head"><h1>Paste import</h1><div class="spacer"></div>
-        <button class="btn" data-act="import-file">Import .csv file…</button>
-        <button class="btn ghost" data-act="import-help">Formats &amp; NotebookLM tips</button></div>
+        <button class="btn ghost" data-act="import-help">Formats and NotebookLM tips</button>
+        <button class="btn" data-act="import-file">Open CSV file</button></div>
       <textarea id="imp-text" class="import-box" spellcheck="false" placeholder="Paste cards here. Any of these work:
 
 What is a /26 subnet mask? | 255.255.255.192
-What does DHCP stand for?	Dynamic Host Configuration Protocol   (tab — copied from a table)
+What does DHCP stand for?	Dynamic Host Configuration Protocol
 
 Q: Default administrative distance of OSPF?
 A: 110
@@ -379,11 +390,11 @@ front,back
 &quot;Port for HTTPS&quot;,443">${esc(imp.text)}</textarea>
       <div class="import-meta">
         <label class="field" style="min-width:240px">Into deck
-          <select id="imp-deck"><option value="">— Choose a deck —</option>${opts}<option value="__new">＋ New deck…</option></select></label>
+          <select id="imp-deck"><option value="">Choose a deck</option>${opts}<option value="__new">New deck…</option></select></label>
         <label class="field" style="min-width:200px">Format
           <select id="imp-format">${['auto', 'pipe', 'tab', 'qa', 'frontback', 'csv', 'markdown'].map(f => `<option value="${f}" ${imp.format === f ? 'selected' : ''}>${f === 'auto' ? 'Auto-detect' : esc(Parser.FORMAT_LABELS[f])}</option>`).join('')}</select></label>
-        <label class="field" style="min-width:200px;flex:1">Add tags to all <span class="hint">space separated, e.g. exam1 week3</span>
-          <input type="text" id="imp-tags" value="${esc(imp.tags)}" placeholder="optional"></label>
+        <label class="field" style="min-width:200px;flex:1">Tags for every card
+          <input type="text" id="imp-tags" value="${esc(imp.tags)}" placeholder="exam1 week3"></label>
         <label class="check" style="margin-top:20px"><input type="checkbox" id="imp-reverse" ${imp.reverse ? 'checked' : ''}> Also create reverse cards</label>
       </div>
       <div id="imp-preview"></div>
@@ -428,11 +439,11 @@ front,back
   }
 
   function rowStatus(r) {
-    if (r.error) return `<span class="badge err" title="${esc(r.error)}">Couldn't parse</span>`;
-    if (r.dup === 'exact') return '<span class="badge warn" title="Same question and answer already in this deck">Duplicate in deck</span>';
-    if (r.dup === 'paste') return '<span class="badge warn" title="Appears earlier in this paste">Repeated in paste</span>';
-    if (r.dup === 'front') return '<span class="badge warn" title="Same question exists in this deck with a different answer">Similar question exists</span>';
-    return '<span class="badge ok">OK</span>';
+    if (r.error) return `<span class="badge err" title="${esc(r.error)}">Not understood</span>`;
+    if (r.dup === 'exact') return '<span class="badge warn" title="Same question and answer already in this deck">Already in deck</span>';
+    if (r.dup === 'paste') return '<span class="badge warn" title="Appears earlier in this paste">Repeated above</span>';
+    if (r.dup === 'front') return '<span class="badge warn" title="Same question exists in this deck with a different answer">Same question, new answer</span>';
+    return '<span class="muted small">Ready</span>';
   }
 
   function renderPreview() {
@@ -446,27 +457,27 @@ front,back
     const fmt = imp.parsedFormat;
     box.innerHTML = `
       <div class="row" style="margin-bottom:10px">
-        <span>Detected: <b>${esc(fmt ? fmt.label : '—')}</b> · ${rows.length - errs} card${rows.length - errs === 1 ? '' : 's'}</span>
-        ${errs ? `<span class="badge err">${errs} line${errs === 1 ? '' : 's'} couldn't be parsed</span>` : ''}
-        ${dups ? `<span class="badge warn">${dups} duplicate${dups === 1 ? '' : 's'} skipped</span>` : ''}
+        <span>${plural(rows.length - errs, 'card')} found <span class="muted">as ${esc(fmt ? fmt.label : 'unknown format')}</span></span>
+        ${errs ? `<span class="badge err">${plural(errs, 'line')} not understood</span>` : ''}
+        ${dups ? `<span class="badge warn">${plural(dups, 'duplicate')} skipped</span>` : ''}
         <div class="spacer"></div>
-        ${errs ? '<button class="btn sm" data-act="imp-drop-errors">Remove unparsed lines</button>' : ''}
+        ${errs ? '<button class="btn sm ghost" data-act="imp-drop-errors">Drop those lines</button>' : ''}
         <button class="btn sm ghost" data-act="imp-clear">Clear</button>
         <button class="btn primary" data-act="imp-commit" ${incl && imp.deckId ? '' : 'disabled'}>${imp.deckId ? `Import ${incl} card${incl === 1 ? '' : 's'}` : 'Choose a deck first'}</button>
       </div>
       ${rows.length ? `<div class="preview-wrap"><table class="preview">
-        <thead><tr><th style="width:34px" title="Include">✓</th><th style="width:44px">Line</th><th>Front</th><th>Back</th><th style="width:130px">Tags</th><th style="width:150px">Status</th><th style="width:34px"></th></tr></thead>
+        <thead><tr><th style="width:34px"><span class="sr">Include</span></th><th style="width:44px">Line</th><th>Front</th><th>Back</th><th style="width:130px">Tags</th><th style="width:150px">Status</th><th style="width:34px"></th></tr></thead>
         <tbody>${rows.map(r => `<tr data-row="${r.id}" class="${r.error ? 'err' : r.dup === 'exact' || r.dup === 'paste' ? 'dup' : ''} ${r.include && !r.error ? '' : 'excluded'}">
           <td><input type="checkbox" data-field="include" ${r.include && !r.error ? 'checked' : ''} ${r.error ? 'disabled' : ''} aria-label="Include row"></td>
           <td class="ln">${r.line || ''}</td>
           <td>${r.error ? `<div class="raw">${esc(r.raw)}</div>` : ''}<textarea data-field="front" rows="${Math.min(6, Math.max(1, r.front.split('\n').length))}" placeholder="Front">${esc(r.front)}</textarea></td>
           <td><textarea data-field="back" rows="${Math.min(6, Math.max(1, r.back.split('\n').length))}" placeholder="Back">${esc(r.back)}</textarea></td>
           <td><input type="text" data-field="tags" value="${esc(r.tags.join(' '))}"></td>
-          <td class="status">${rowStatus(r)}${r.error ? `<div class="small muted" style="margin-top:4px">${esc(r.error)} — fill in front &amp; back to keep it</div>` : ''}</td>
-          <td><button class="icon-btn" data-act="imp-del-row" data-id="${r.id}" title="Delete row" aria-label="Delete row">✕</button></td>
+          <td class="status">${rowStatus(r)}${r.error ? `<div class="small muted" style="margin-top:4px">${esc(r.error)}. Fill in both sides to keep it.</div>` : ''}</td>
+          <td><button class="icon-btn" data-act="imp-del-row" data-id="${r.id}" title="Delete row" aria-label="Delete row">${icon('x')}</button></td>
         </tr>`).join('')}</tbody></table></div>
-        <div class="legend muted" style="margin-top:8px"><span><span class="badge err">red</span> couldn't parse — edit or delete</span><span><span class="badge warn">yellow</span> duplicate — skipped unless you tick it</span><span>Formatting: **bold**, \`code\`, \`\`\` blocks, | tables |</span></div>`
-      : '<div class="card-panel empty">Nothing detected yet.</div>'}`;
+        <p class="small muted" style="margin-top:8px">Red rows weren't understood: edit them or delete them. Yellow rows are duplicates and are skipped unless you tick them. Cards can use **bold**, \`code\`, \`\`\` code blocks and | tables |.</p>`
+      : '<div class="card-panel empty">No cards found in that text.</div>'}`;
 
     box.querySelectorAll('tr[data-row]').forEach(tr => {
       const r = imp.rows.find(x => x.id === tr.dataset.row);
@@ -512,7 +523,7 @@ front,back
     save(true);
     imp.text = ''; imp.rows = []; imp.label = 'Paste'; imp._parsedText = null;
     go({ view: 'deck', deckId: deck.id, tab: 'cards' });
-    toast(`Imported ${rows.length} card${rows.length === 1 ? '' : 's'} into ${deck.name}`, { label: 'Undo', fn: () => undoBatch(batch.id, true) });
+    toast(`Added ${plural(rows.length, 'card')} to ${deck.name}`, { label: 'Undo', fn: () => undoBatch(batch.id, true) });
   }
 
   async function undoBatch(id, skipConfirm) {
@@ -525,7 +536,7 @@ front,back
     data.reviews = data.reviews.filter(r => !gone.has(r.c));
     data.batches = data.batches.filter(x => x.id !== id);
     save(true); render();
-    toast(`Removed ${gone.size} imported card${gone.size === 1 ? '' : 's'}`);
+    toast(`Import undone, ${plural(gone.size, 'card')} removed`);
   }
 
   /* ---------------- Study ---------------- */
@@ -601,25 +612,25 @@ front,back
       ? `<span>${session.queue.length} left</span><span class="muted" style="font-weight:400">of ${session.total}</span>`
       : `<span class="n-new ${cur && cur.kind === 'new' ? 'cur' : ''}" title="New">${session.counts.new}</span><span class="n-learn ${cur && cur.kind === 'learning' ? 'cur' : ''}" title="Learning">${session.counts.learning}</span><span class="n-rev ${cur && cur.kind === 'review' ? 'cur' : ''}" title="Review">${session.counts.review}</span>`;
     const top = `<div class="study-top">
-      <button class="btn sm ghost" data-act="exit-study" title="Exit (Esc)">← Exit</button>
+      <button class="btn sm ghost" data-act="exit-study" title="Exit (Esc)">${icon('back')} Exit</button>
       <b style="color:var(--text)">${esc(session.label)}</b>
       <div class="counts">${counts}</div>
       <div class="spacer"></div>
       ${c ? `<label class="check small" title="Type your answer before flipping (T)"><input type="checkbox" id="type-toggle" ${data.settings.typeAnswer ? 'checked' : ''}> Type answer</label>
-      <button class="btn sm ghost" data-act="study-flag" title="Flag as confusing (F)">${c.flagged ? '<span class="badge flag">⚑ confusing</span>' : '⚑ Flag'}</button>
-      <button class="btn sm ghost" data-act="study-edit" title="Edit card (E)">✎ Edit</button>` : ''}
-      ${session.history.length ? '<button class="btn sm ghost" data-act="study-undo" title="Undo last grade (Ctrl+Z)">↶ Undo</button>' : ''}
+      <button class="btn sm ghost ${c.flagged ? 'on' : ''}" data-act="study-flag" title="Flag as confusing (F)">${icon('flag')} ${c.flagged ? 'Flagged' : 'Flag'}</button>
+      <button class="btn sm ghost" data-act="study-edit" title="Edit card (E)">${icon('pencil')} Edit</button>` : ''}
+      ${session.history.length ? `<button class="btn sm ghost" data-act="study-undo" title="Undo last grade (Ctrl+Z)">${icon('undo')} Undo</button>` : ''}
     </div>`;
 
     if (!c) {
       const acc = session.done ? Math.round(100 * session.correct / session.done) : null;
       $('#main').innerHTML = `<div class="study">${top}<div class="study-body"><div class="done-screen">
-        <h2>${session.nextLater ? 'Nothing due right now' : session.mode === 'cram' ? 'Cram session complete' : 'All done for today'}</h2>
-        <p class="muted">${session.done} card${session.done === 1 ? '' : 's'} studied this session${acc != null ? ` · ${acc}% not “Again”` : ''}.</p>
-        ${session.nextLater ? `<p>Learning cards come back <b id="wait-label">${fmtWait(session.nextLater - now())}</b>. Leave this open and they'll appear automatically.</p>` : ''}
+        <h2>${session.nextLater ? 'Waiting on learning cards' : session.mode === 'cram' ? 'Cram finished' : 'Done for today'}</h2>
+        <p class="muted">${plural(session.done, 'card')} this session${acc != null ? `, ${acc}% remembered` : ''}.</p>
+        ${session.nextLater ? `<p>The next one is due <b id="wait-label">${fmtWait(session.nextLater - now())}</b>. Leave this screen open and it will appear.</p>` : ''}
         <div class="row" style="justify-content:center;margin-top:18px">
-          <button class="btn primary" data-act="exit-study">Back home</button>
-          ${session.mode !== 'cram' && session.deckIds.size ? '<button class="btn" data-act="cram-session">Cram these decks anyway</button>' : ''}
+          <button class="btn primary" data-act="exit-study">Back to decks</button>
+          ${session.mode !== 'cram' && session.deckIds.size ? '<button class="btn" data-act="cram-session">Cram anyway</button>' : ''}
         </div></div></div></div>`;
       return;
     }
@@ -630,12 +641,12 @@ front,back
     const meta = [deckPath(deckById(c.deckId)), cur.dir ? 'reverse' : '', ...c.tags].filter(Boolean).map(esc).join(' · ');
     let foot;
     if (!session.revealed) {
-      foot = `<button class="btn primary big" data-act="reveal" style="min-width:260px">Show answer <span class="kbd" style="color:inherit;border-color:currentColor">Space</span></button>`;
+      foot = `<button class="btn reveal-btn" data-act="reveal">Show answer <span class="kbd">Space</span></button>`;
     } else {
       const labels = ['Again', 'Hard', 'Good', 'Easy'];
       foot = `<div class="grades">${labels.map((l, i) => {
         const g = i + 1;
-        const ivl = session.mode === 'cram' ? ['soon', 'later', 'done', 'done'][i] : data.settings.showIntervals ? SRS.previewInterval(srs, g, now()) : '';
+        const ivl = session.mode === 'cram' ? ['again soon', 'again later', '', ''][i] : data.settings.showIntervals ? SRS.previewInterval(srs, g, now()) : '';
         return `<button class="grade g${g}" data-act="grade" data-g="${g}"><b>${l}</b><small><span class="kbd">${g}</span> ${esc(ivl)}</small></button>`;
       }).join('')}</div>`;
     }
@@ -643,7 +654,7 @@ front,back
       <div class="study-body"><div class="flashcard">
         <div class="meta">${meta}</div>
         <div class="side rich">${Fmt.render(front)}</div>
-        ${typing && !session.revealed ? `<input type="text" id="typed" class="typed-input" placeholder="Type your answer, then press Enter" autocomplete="off" spellcheck="false">` : ''}
+        ${typing && !session.revealed ? `<input type="text" id="typed" class="typed-input" placeholder="Your answer, then Enter" autocomplete="off" spellcheck="false">` : ''}
         ${session.revealed ? `<hr class="divider"><div class="side rich">${Fmt.render(back)}</div>${typing ? compareHtml(session.typed, back) : ''}` : ''}
       </div></div>
       <div class="study-foot">${foot}</div></div>`;
@@ -670,17 +681,16 @@ front,back
   }
   function compareHtml(typed, correct) {
     const a = normAnswer(typed), b = normAnswer(correct);
-    if (!a) return `<div class="compare"><div class="verdict no">No answer typed</div></div>`;
+    if (!a) return '';
     const sim = b ? 1 - lev(a, b) / Math.max(a.length, b.length) : 0;
-    const verdict = a === b ? ['ok', 'Correct ✓'] : sim >= 0.8 ? ['close', `Close — ${Math.round(sim * 100)}% match`] : ['no', `Not quite — ${Math.round(sim * 100)}% match`];
+    const verdict = a === b ? ['ok', 'Exact match'] : sim >= 0.8 ? ['close', `Close (${Math.round(sim * 100)}% similar)`] : ['no', `Different (${Math.round(sim * 100)}% similar)`];
     const typedWords = new Set(a.split(' '));
     const correctWords = new Set(b.split(' '));
     const yours = typed.split(/(\s+)/).map(w => /^\s+$/.test(w) ? w : `<span class="${correctWords.has(normAnswer(w)) ? 'w-hit' : 'w-miss'}">${esc(w)}</span>`).join('');
     const missing = b.split(' ').filter(w => w && !typedWords.has(w));
-    return `<div class="compare card-panel"><div class="verdict ${verdict[0]}">${verdict[1]}</div>
+    return `<div class="compare"><div class="verdict ${verdict[0]}">${verdict[1]}</div>
       <div class="small muted">Your answer</div><div class="yours">${yours}</div>
-      ${missing.length && verdict[0] !== 'ok' ? `<div class="small muted" style="margin-top:8px">Missing words</div><div>${uniq(missing).slice(0, 30).map(w => `<span class="w-need">${esc(w)}</span>`).join(' ')}</div>` : ''}
-      <div class="small muted" style="margin-top:8px">Grade yourself honestly — the comparison is a guide, not the judge.</div></div>`;
+      ${missing.length && verdict[0] !== 'ok' ? `<div class="small muted" style="margin-top:8px">Words you left out</div><div>${uniq(missing).slice(0, 30).map(w => `<span class="w-need">${esc(w)}</span>`).join(' ')}</div>` : ''}</div>`;
   }
 
   function reveal() {
@@ -743,11 +753,11 @@ front,back
   function viewSearch() {
     const list = route.q ? filterCards(data.cards, route.q) : [];
     $('#main').innerHTML = `<div class="page">
-      <div class="page-head"><h1>Search cards</h1></div>
-      <input type="search" id="g-search" placeholder="Search all decks…   try tag:weak  is:flagged  is:due" value="${esc(route.q || '')}" style="margin-bottom:14px">
-      <div id="g-results">${route.q ? (list.length ? `<div class="row small muted" style="margin-bottom:8px">${list.length} card${list.length === 1 ? '' : 's'}<div class="spacer"></div><button class="btn sm" data-act="bulk-tag">Tag these…</button><button class="btn sm" data-act="cram-filtered">Cram these</button></div>
+      <div class="page-head"><h1>Search</h1></div>
+      <input type="search" id="g-search" placeholder="Search every deck (tag:weak, is:flagged, is:due)" value="${esc(route.q || '')}" style="margin-bottom:14px">
+      <div id="g-results">${route.q ? (list.length ? `<div class="row small muted" style="margin-bottom:8px">${plural(list.length, 'card')}<div class="spacer"></div><button class="btn sm ghost" data-act="bulk-tag">Add tag</button><button class="btn sm ghost" data-act="cram-filtered">Cram these</button></div>
         <div class="card-panel" style="padding:4px 8px"><table class="list"><thead><tr><th>Front</th><th>Back</th><th>Deck</th><th>Tags</th><th>Status</th><th></th></tr></thead><tbody>${cardRows(list, true)}</tbody></table></div>` : '<div class="card-panel empty">No matches.</div>')
-        : `<div class="muted">Quick filters: ${['is:flagged', 'is:due', 'is:new', ...allTags().slice(0, 12).map(t => 'tag:' + t)].map(f => `<button class="btn sm" data-act="search-preset" data-q="${esc(f)}">${esc(f)}</button>`).join(' ')}</div>`}</div>
+        : `<div class="muted small">Try ${['is:flagged', 'is:due', 'is:new', ...allTags().slice(0, 12).map(t => 'tag:' + t)].map(f => `<button class="btn sm" data-act="search-preset" data-q="${esc(f)}">${esc(f)}</button>`).join(' ')}</div>`}</div>
     </div>`;
     route._filtered = list.map(c => c.id);
     const si = $('#g-search');
@@ -774,14 +784,14 @@ front,back
   }
 
   function hardestTable(list) {
-    if (!list.length) return '<div class="card-panel empty">No struggles recorded yet — cards you press “Again” on will show up here.</div>';
+    if (!list.length) return '<div class="card-panel empty">Cards you answer “Again” on will be listed here.</div>';
     return `<div class="card-panel" style="padding:4px 8px"><table class="list">
-      <thead><tr><th>Card</th><th>Deck</th><th class="num">Again</th><th class="num">Lapses</th><th class="num">Miss rate</th><th></th></tr></thead>
+      <thead><tr><th>Card</th><th>Deck</th><th class="num">Again</th><th class="num">Forgotten</th><th class="num">Miss rate</th><th></th></tr></thead>
       <tbody>${list.map(h => `<tr class="clickable" data-act="edit-card" data-id="${h.card.id}">
         <td><div class="cell-clip">${esc(Fmt.plain(h.card.front))}</div></td>
         <td class="small muted">${esc(deckPath(deckById(h.card.deckId)) || '')}</td>
         <td class="num">${h.again}/${h.total}</td><td class="num">${h.lapses}</td><td class="num">${Math.round(h.rate * 100)}%</td>
-        <td style="white-space:nowrap"><button class="icon-btn" data-act="toggle-flag" data-id="${h.card.id}" title="Flag as confusing">${h.card.flagged ? '<span class="badge flag">confusing</span>' : '⚑'}</button></td>
+        <td style="white-space:nowrap"><button class="icon-btn ${h.card.flagged ? 'on' : ''}" data-act="toggle-flag" data-id="${h.card.id}" title="Flag as confusing" aria-label="Flag">${icon('flag')}</button></td>
       </tr>`).join('')}</tbody></table></div>`;
   }
 
@@ -803,28 +813,28 @@ front,back
     $('#main').innerHTML = `<div class="page">
       <div class="page-head"><h1>Stats</h1></div>
       <div class="grid cols-4">
-        ${statBox('Current streak', st.days + ' <span class="small muted">days</span>', st.doneToday ? 'Done today ✓' : 'Not yet today')}
-        ${statBox('Best streak', best + ' <span class="small muted">days</span>')}
-        ${statBox('Reviews (30d)', last30, `${(last30 / span).toFixed(1)} per day`)}
-        ${statBox('Accuracy (30d)', accAll == null ? '—' : accAll + '%', 'answers that weren’t “Again”')}
+        ${statBox('Streak', plural(st.days, 'day'), st.doneToday ? 'Today counted' : 'Not studied yet today')}
+        ${statBox('Longest streak', plural(best, 'day'))}
+        ${statBox('Reviews, 30 days', last30, `about ${Math.round(last30 / span)} a day`)}
+        ${statBox('Accuracy, 30 days', accAll == null ? 'n/a' : accAll + '%', 'answers other than Again')}
       </div>
       <div class="card-panel" style="margin-top:14px">
-        <div class="small muted" style="font-weight:600">Reviews per day — last 30 days</div>
+        <div class="small muted">Reviews per day, last 30 days</div>
         <div class="bars">${bars.map(b => `<div class="bar ${b.n ? '' : 'zero'}" style="height:${Math.max(2, (b.n / max) * 100)}%" title="${b.k}: ${b.n} reviews"></div>`).join('')}</div>
         <div class="bar-axis"><span>${bars[0].k}</span><span>today</span></div>
       </div>
-      <h3 style="margin:26px 0 10px">Accuracy per deck</h3>
-      ${data.decks.length ? `<div class="card-panel" style="padding:4px 8px"><table class="list"><thead><tr><th>Deck</th><th class="num">Reviews (30d)</th><th>Accuracy (30d)</th><th class="num">Due today</th></tr></thead><tbody>
+      <h2 class="section-title">Accuracy by deck</h2>
+      ${data.decks.length ? `<div class="card-panel" style="padding:4px 8px"><table class="list"><thead><tr><th>Deck</th><th class="num">Reviews, 30 days</th><th>Accuracy</th><th class="num">Due today</th></tr></thead><tbody>
         ${tree().map(({ deck, depth }) => {
           const ids = subtree(deck.id);
           const n = data.reviews.filter(r => ids.has(r.k) && !r.cram && r.t >= now() - 30 * SRS.DAY).length;
           const a = deckAccuracy(deck.id);
           return `<tr class="clickable" data-act="open-deck" data-id="${deck.id}"><td><span class="indent" style="width:${depth * 18}px"></span>${esc(deck.name)}</td><td class="num">${n}</td>
-            <td>${a == null ? '<span class="muted">—</span>' : `<div class="row" style="flex-wrap:nowrap"><div class="meter" style="flex:1"><i style="width:${a}%"></i></div><span style="width:42px;text-align:right">${a}%</span></div>`}</td>
+            <td>${a == null ? '<span class="faint">n/a</span>' : `<div class="row" style="flex-wrap:nowrap"><div class="meter" style="flex:1"><i style="width:${a}%"></i></div><span style="width:42px;text-align:right">${a}%</span></div>`}</td>
             <td class="num">${due(deck.id).total}</td></tr>`;
         }).join('')}</tbody></table></div>` : '<div class="card-panel empty">No decks yet.</div>'}
-      <div class="row" style="margin:26px 0 10px"><h3 style="margin:0">Hardest cards</h3><div class="spacer"></div>
-        ${hard.length ? `<button class="btn sm" data-act="tag-weak">Tag all as “weak”</button><button class="btn sm primary" data-act="cram-filtered">Cram these</button>` : ''}</div>
+      <div class="row section-title"><h2>Hardest cards</h2><div class="spacer"></div>
+        ${hard.length ? `<button class="btn sm ghost" data-act="tag-weak">Tag as weak</button><button class="btn sm" data-act="cram-filtered">Cram these</button>` : ''}</div>
       ${hardestTable(hard)}
     </div>`;
   }
@@ -840,26 +850,26 @@ front,back
         <div class="card-panel stack">
           <b>Appearance</b>
           <div class="form-grid">
-            <label class="field">Theme <select data-set="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match Windows</option></select></label>
-            <label class="field">Card text size: <span id="font-val">${s.cardFont}px</span><input type="range" min="18" max="44" step="1" data-set="cardFont" value="${s.cardFont}"></label>
+            <label class="field">Theme <select data-set="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Same as Windows</option></select></label>
+            <label class="field">Card text size <span id="font-val" class="hint">${s.cardFont}px</span><input type="range" min="18" max="44" step="1" data-set="cardFont" value="${s.cardFont}"></label>
           </div>
         </div>
         <div class="card-panel stack">
           <b>Study</b>
           <label class="check"><input type="checkbox" data-set="typeAnswer" ${s.typeAnswer ? 'checked' : ''}> Type-the-answer mode by default</label>
           <label class="check"><input type="checkbox" data-set="showIntervals" ${s.showIntervals ? 'checked' : ''}> Show next interval on grade buttons</label>
-          <div class="small muted">Daily new/review limits are set per deck (⚙ on a deck). A new day starts at 4 am, so late-night study counts for the evening before.</div>
+          <div class="small muted">Daily limits for new cards and reviews are set on each deck. A new day starts at 4 am, so studying after midnight counts toward the evening before.</div>
         </div>
         <div class="card-panel stack">
-          <b>Reminders &amp; shortcut</b>
+          <b>Reminders and shortcut</b>
           <label class="check"><input type="checkbox" data-set="notifyEnabled" ${s.notifyEnabled ? 'checked' : ''}> Daily desktop notification</label>
-          <div class="row"><label class="field" style="max-width:220px">Time <input type="time" data-set="notifyTime" value="${esc(s.notifyTime)}"></label><button class="btn sm" data-act="test-notify" style="margin-top:20px">Send a test notification</button></div>
-          <div class="small muted">If the reminder time has already passed when Recall starts, you get the reminder right away (once per day).</div>
-          <label class="field">Global shortcut to open today's review <span class="hint">Electron format, e.g. CommandOrControl+Shift+R. Leave empty to disable. Note: while Recall runs, this key is taken from every other app (Ctrl+Shift+R is normally “hard reload” in browsers).</span>
+          <div class="row"><label class="field" style="max-width:220px">Time <input type="time" data-set="notifyTime" value="${esc(s.notifyTime)}"></label><button class="btn sm" data-act="test-notify" style="margin-top:20px">Test</button></div>
+          <div class="small muted">If Recall starts after this time, the reminder shows straight away. It never shows twice in one day.</div>
+          <label class="field">Shortcut that opens today's review <span class="hint">Works from any app while Recall is running, which also means other apps lose it. Ctrl+Shift+R is normally hard reload in browsers. Written like CommandOrControl+Shift+R. Leave empty to turn it off.</span>
             <div class="row"><input type="text" data-set="shortcut" value="${esc(s.shortcut)}" style="max-width:300px"><button class="btn sm" data-act="apply-shortcut">Apply</button><span id="sc-status" class="small">${shortcutStatusHtml()}</span></div></label>
           <label class="check"><input type="checkbox" data-set="launchAtLogin" ${s.launchAtLogin ? 'checked' : ''}> Start Recall in the tray when Windows starts</label>
           <label class="check"><input type="checkbox" data-set="closeToTray" ${s.closeToTray ? 'checked' : ''}> Closing the window keeps Recall running in the tray</label>
-          <div class="small muted">Reminders and the shortcut only work while Recall is running (in the tray). Turning both options above off means no reminders after you close the window.</div>
+          <div class="small muted">Reminders and the shortcut need Recall running in the tray. With both options above off, you get no reminders once the window is closed.</div>
         </div>
         <div class="card-panel stack">
           <b>Data</b>
@@ -884,8 +894,8 @@ front,back
   }
   function shortcutStatusHtml() {
     if (!shortcutStatus) return '';
-    if (!shortcutStatus.accel) return '<span class="muted">Disabled</span>';
-    return shortcutStatus.ok ? '<span class="badge ok">Active</span>' : `<span class="badge err">${esc(shortcutStatus.error || 'Failed')}</span>`;
+    if (!shortcutStatus.accel) return '<span class="muted">Off</span>';
+    return shortcutStatus.ok ? '<span class="muted">Working</span>' : `<span class="badge err">${esc(shortcutStatus.error || 'Failed')}</span>`;
   }
   async function applySettings() {
     try { shortcutStatus = await api.applySettings(); } catch (_) { shortcutStatus = null; }
@@ -944,14 +954,14 @@ front,back
     const parents = tree().filter(x => !excluded.has(x.deck.id));
     return modal(`<div class="modal-head">${isNew ? 'New deck' : 'Deck settings'}</div>
       <div class="modal-body"><div class="form-grid">
-        <label class="field full">Name <span class="hint">Tip: type “Networking > Subnetting” to create a sub-deck path in one go</span><input type="text" id="dk-name" value="${esc(d.name)}" autofocus></label>
-        <label class="field full">Parent deck <select id="dk-parent"><option value="">— None (top level) —</option>${parents.map(({ deck: p, depth }) => `<option value="${p.id}" ${d.parentId === p.id ? 'selected' : ''}>${'  '.repeat(depth)}${esc(p.name)}</option>`).join('')}</select></label>
-        <label class="field full">Source link <span class="hint">e.g. your NotebookLM notebook URL — shown as an “Open source” button</span><input type="url" id="dk-link" value="${esc(d.sourceLink)}" placeholder="https://notebooklm.google.com/notebook/…"></label>
+        <label class="field full">Name <span class="hint">“Networking > Subnetting” creates both decks</span><input type="text" id="dk-name" value="${esc(d.name)}" autofocus></label>
+        <label class="field full">Parent deck <select id="dk-parent"><option value="">None (top level)</option>${parents.map(({ deck: p, depth }) => `<option value="${p.id}" ${d.parentId === p.id ? 'selected' : ''}>${'  '.repeat(depth)}${esc(p.name)}</option>`).join('')}</select></label>
+        <label class="field full">Source link <span class="hint">The NotebookLM notebook these cards came from</span><input type="url" id="dk-link" value="${esc(d.sourceLink)}" placeholder="https://notebooklm.google.com/notebook/…"></label>
         <label class="field">New cards per day <input type="number" id="dk-new" min="0" max="9999" value="${d.newPerDay}"></label>
         <label class="field">Max reviews per day <input type="number" id="dk-rev" min="0" max="99999" value="${d.reviewsPerDay}"></label>
         <div class="small muted full" id="dk-err"></div>
       </div></div>
-      <div class="modal-foot">${isNew ? '' : '<button class="btn danger" data-m="delete">Delete deck…</button>'}<div class="spacer"></div><button class="btn" data-m="cancel">Cancel</button><button class="btn primary" data-m="ok">${isNew ? 'Create' : 'Save'}</button></div>`,
+      <div class="modal-foot">${isNew ? '' : '<button class="btn danger" data-m="delete">Delete deck</button>'}<div class="spacer"></div><button class="btn" data-m="cancel">Cancel</button><button class="btn primary" data-m="ok">${isNew ? 'Create' : 'Save'}</button></div>`,
       {
         onOpen: el => el.querySelector('#dk-name').addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('[data-m=ok]').click(); }),
         onAction: (m, el) => {
@@ -1008,19 +1018,19 @@ front,back
         <label class="field">Front<textarea id="cd-front" rows="5" autofocus>${esc(c.front)}</textarea></label>
         <label class="field">Back<textarea id="cd-back" rows="5">${esc(c.back)}</textarea></label>
         <div class="preview-box rich" id="cd-pf"></div><div class="preview-box rich" id="cd-pb"></div>
-        <div class="small muted full">**bold** · *italic* · \`inline code\` · \`\`\` on its own line for a code block · | a | b | rows for a table · Enter for a new line</div>
+        <div class="small muted full">**bold**, *italic*, \`code\`, \`\`\` on its own line for a code block, | a | b | for table rows.</div>
         <label class="field">Deck<select id="cd-deck">${opts}</select></label>
         <label class="field">Tags <span class="hint">space separated</span><input type="text" id="cd-tags" value="${esc(c.tags.join(' '))}" placeholder="exam1 weak"></label>
         <div class="row full">
-          <label class="check"><input type="checkbox" id="cd-rev" ${c.reverse ? 'checked' : ''}> Reverse card (also test back → front)</label>
+          <label class="check"><input type="checkbox" id="cd-rev" ${c.reverse ? 'checked' : ''}> Also test back to front</label>
           <label class="check"><input type="checkbox" id="cd-flag" ${c.flagged ? 'checked' : ''}> Flag as confusing</label>
         </div>
-        ${card ? `<div class="small muted full">${stats.length} review${stats.length === 1 ? '' : 's'} · ${stats.filter(r => r.g === 1).length} “Again” · lapses ${c.srs.lapses || 0} · ease ${(c.srs.ease || 2.5).toFixed(2)} · ${c.batchId ? 'from an import' : 'added manually'}</div>` : ''}
+        ${card ? `<div class="small muted full">${plural(stats.length, 'review')}, ${stats.filter(r => r.g === 1).length} Again, forgotten ${c.srs.lapses || 0}×, ease ${(c.srs.ease || 2.5).toFixed(2)}. ${c.batchId ? 'Imported.' : 'Added by hand.'}</div>` : ''}
         <div class="full" id="cd-err"></div>
       </div></div>
       <div class="modal-foot">${isNew ? '' : '<button class="btn danger" data-m="delete">Delete</button>'}<div class="spacer"></div>
-        <span class="small muted">Ctrl+Enter to save</span><button class="btn" data-m="cancel">Cancel</button>
-        ${isNew ? '<button class="btn" data-m="again">Save &amp; add another</button>' : ''}<button class="btn primary" data-m="ok">Save</button></div>`,
+        <span class="small muted">Ctrl+Enter saves</span><button class="btn" data-m="cancel">Cancel</button>
+        ${isNew ? '<button class="btn" data-m="again">Save and add another</button>' : ''}<button class="btn primary" data-m="ok">Save</button></div>`,
       {
         wide: true,
         onOpen: el => {
@@ -1070,14 +1080,14 @@ front,back
     const tags = allTags();
     const r = await modal(`<div class="modal-head">Cram mode</div>
       <div class="modal-body stack">
-        <div class="small muted">Drill every card in a deck or tag, ignoring the schedule. Cards you miss come back a few cards later. Your normal review dates are not changed.</div>
-        <label class="field">Deck <select id="cr-deck"><option value="">— Any deck —</option>${tree().map(({ deck, depth }) => `<option value="${deck.id}" ${presetDeck === deck.id ? 'selected' : ''}>${'  '.repeat(depth)}${esc(deck.name)}</option>`).join('')}</select></label>
-        <label class="field">Tag <select id="cr-tag"><option value="">— Any tag —</option>${tags.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></label>
-        <label class="check"><input type="checkbox" id="cr-flag"> Only cards flagged “confusing”</label>
-        <label class="check"><input type="checkbox" id="cr-rev" checked> Include reverse directions</label>
+        <div class="small muted">Goes through every matching card regardless of schedule. Misses come back a few cards later. Review dates are left alone.</div>
+        <label class="field">Deck <select id="cr-deck"><option value="">All decks</option>${tree().map(({ deck, depth }) => `<option value="${deck.id}" ${presetDeck === deck.id ? 'selected' : ''}>${'  '.repeat(depth)}${esc(deck.name)}</option>`).join('')}</select></label>
+        <label class="field">Tag <select id="cr-tag"><option value="">Any tag</option>${tags.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></label>
+        <label class="check"><input type="checkbox" id="cr-flag"> Only flagged cards</label>
+        <label class="check"><input type="checkbox" id="cr-rev" checked> Include reverse cards</label>
         <div id="cr-err"></div>
       </div>
-      <div class="modal-foot"><button class="btn" data-m="cancel">Cancel</button><button class="btn primary" data-m="ok">Start cram</button></div>`,
+      <div class="modal-foot"><button class="btn" data-m="cancel">Cancel</button><button class="btn primary" data-m="ok">Start</button></div>`,
       {
         onAction: (m, el) => {
           const deckId = el.querySelector('#cr-deck').value, tag = el.querySelector('#cr-tag').value;
@@ -1094,8 +1104,8 @@ front,back
 
   async function explainFileAccess(kind) {
     if (data.settings.csvExplained) return true;
-    const ok = await confirmDialog('About file access', `<p>${kind === 'import' ? 'To import a CSV, Recall opens a standard Windows <b>Open</b> dialog. It reads <b>only the one file you pick</b> — nothing else on your PC.' : 'To export, Recall opens a standard Windows <b>Save</b> dialog and writes <b>only the file you name</b>.'}</p>
-      <p class="muted small">This is the only time Recall touches files outside its own data folder. It never runs terminal commands. You won't see this note again.</p>`, 'Continue', false);
+    const ok = await confirmDialog('About file access', `<p>${kind === 'import' ? 'To import a CSV, Recall opens a standard Windows <b>Open</b> dialog. It reads <b>only the file you pick</b> and nothing else on your PC.' : 'To export, Recall opens a standard Windows <b>Save</b> dialog and writes <b>only the file you name</b>.'}</p>
+      <p class="muted small">This is the only time Recall touches files outside its own data folder. It never runs terminal commands. This note won't appear again.</p>`, 'Continue', false);
     if (ok) { data.settings.csvExplained = true; save(); }
     return ok;
   }
@@ -1118,9 +1128,9 @@ front,back
     if (!cards.length) return toast('This deck has no cards to export');
     const withTags = await modal(`<div class="modal-head">Export “${esc(deck.name)}” to CSV</div>
       <div class="modal-body stack"><div>${cards.length} card${cards.length === 1 ? '' : 's'}${data.decks.some(d => d.parentId === deckId) ? ' (including sub-decks)' : ''}.</div>
-      <label class="check"><input type="checkbox" id="ex-tags"> Include a tags column (Anki can map it to Tags)</label>
-      <div class="small muted">Formatting is exported as written (e.g. **bold**). Review history isn't included.</div></div>
-      <div class="modal-foot"><button class="btn" data-m="cancel">Cancel</button><button class="btn primary" data-m="ok">Choose where to save…</button></div>`,
+      <label class="check"><input type="checkbox" id="ex-tags"> Add a tags column (Anki can import it as tags)</label>
+      <div class="small muted">Formatting is exported as typed, for example **bold**. Review history isn't included.</div></div>
+      <div class="modal-foot"><button class="btn" data-m="cancel">Cancel</button><button class="btn primary" data-m="ok">Save as…</button></div>`,
       { onAction: (m, el) => ({ tags: el.querySelector('#ex-tags').checked }) });
     if (!withTags) return;
     if (!(await explainFileAccess('export'))) return;
@@ -1131,10 +1141,10 @@ front,back
   }
 
   function importHelp() {
-    modal(`<div class="modal-head">Import formats &amp; NotebookLM tips</div><div class="modal-body stack small">
-      <div><b>Fastest NotebookLM workflow</b><br>In your notebook's chat, ask:<pre style="white-space:pre-wrap;user-select:all;background:var(--code-bg);padding:10px;border-radius:8px">Make 30 flashcards from my sources. Output ONLY lines in the format: question | answer. One card per line, no numbering, no headings. Use \`backticks\` for commands.</pre>
-      Copy the reply → paste here. Then copy the notebook URL from your browser into the deck's <b>Source link</b>.</div>
-      <div>NotebookLM's built-in Flashcards view doesn't offer a copy/export of all cards at once, so asking the chat for text is the reliable route. Tables NotebookLM produces also paste fine (tab-separated or markdown tables are both detected).</div>
+    modal(`<div class="modal-head">Formats and NotebookLM tips</div><div class="modal-body stack small">
+      <div><b>From NotebookLM</b><br>In the notebook's chat, ask:<pre style="white-space:pre-wrap;user-select:all;background:var(--code-bg);padding:10px;border-radius:8px">Make 30 flashcards from my sources. Output ONLY lines in the format: question | answer. One card per line, no numbering, no headings. Use \`backticks\` for commands.</pre>
+      Copy the reply and paste it here. Put the notebook's address in the deck's <b>Source link</b> so you can get back to it.</div>
+      <div>NotebookLM's own Flashcards view can't copy all cards at once, so asking the chat is more reliable. Tables it writes paste fine too.</div>
       <div><b>Recognised formats</b><table class="list"><tbody>
         <tr><td><code>question | answer</code></td><td>One per line. Splits at the first “ | ”, so pipes in commands in the answer survive. Write <code>\\|</code> for a literal pipe in the question. Optional tags: <code>q | a || exam1 weak</code></td></tr>
         <tr><td>Tab-separated</td><td>Copied from Excel, Google Sheets, Word or a web table. A 3rd column becomes tags.</td></tr>
@@ -1144,7 +1154,7 @@ front,back
         <tr><td>Markdown table</td><td><code>| Question | Answer |</code> rows.</td></tr>
       </tbody></table></div>
       <div>Line breaks inside a single-line format: use <code>&lt;br&gt;</code> or <code>\\n</code>.</div>
-      </div><div class="modal-foot"><button class="btn primary" data-m="ok">Got it</button></div>`, { wide: true });
+      </div><div class="modal-foot"><button class="btn primary" data-m="ok">Close</button></div>`, { wide: true });
   }
 
   /* ====================================================================== */
@@ -1191,17 +1201,17 @@ front,back
     },
     'bulk-reverse': async () => {
       const ids = route._filtered || [];
-      if (!(await confirmDialog('Make reverse cards?', `Also test back → front for ${ids.length} card${ids.length === 1 ? '' : 's'}. Each adds a new reverse card to learn.`, 'Enable reverse', false))) return;
+      if (!(await confirmDialog('Add reverse cards?', `Also test back to front for ${plural(ids.length, 'card')}. Each one becomes a new card to learn.`, 'Add reverse', false))) return;
       ids.forEach(id => { const c = cardById(id); if (c && !c.reverse) { c.reverse = true; c.srsR = c.srsR || SRS.newSrs(); } });
       save(); render();
     },
-    'tag-weak': () => { (route._filtered || []).forEach(id => { const c = cardById(id); if (c) c.tags = uniq(c.tags.concat(['weak'])); }); save(); render(); toast('Tagged as “weak”'); },
+    'tag-weak': () => { (route._filtered || []).forEach(id => { const c = cardById(id); if (c) c.tags = uniq(c.tags.concat(['weak'])); }); save(); render(); toast('Tagged weak'); },
     'test-notify': () => (api.testNotify ? api.testNotify() : toast('Notifications only work in the desktop app')),
     'apply-shortcut': async () => { await save(true); await applySettings(); },
     'exit-study': () => go({ view: 'home' }),
     'reveal': () => reveal(),
     'grade': el => grade(+el.dataset.g),
-    'study-flag': () => { const c = session && session.current && cardById(session.current.cardId); if (c) { c.flagged = !c.flagged; save(); viewStudy(); toast(c.flagged ? 'Flagged as confusing — find it later with is:flagged' : 'Flag removed'); } },
+    'study-flag': () => { const c = session && session.current && cardById(session.current.cardId); if (c) { c.flagged = !c.flagged; save(); viewStudy(); toast(c.flagged ? 'Flagged. Search is:flagged to find it later' : 'Flag cleared'); } },
     'study-edit': () => { const c = session && session.current && cardById(session.current.cardId); if (c) cardDialog(c); },
     'study-undo': () => undoGrade()
   };
