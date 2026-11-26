@@ -1,0 +1,46 @@
+{
+  "name": "recall-flashcards",
+  "productName": "Recall",
+  "version": "1.0.0",
+  "description": "Spaced-repetition flashcards with easy NotebookLM import",
+  "main": "main.js",
+  "author": "Recall",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win nsis portable --x64"
+  },
+  "build": {
+    "appId": "app.recall.flashcards",
+    "productName": "Recall",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Recall"
+    },
+    "portable": {
+      "artifactName": "Recall-Portable-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^38.8.6",
+    "electron-builder": "^26.18.0"
+  }
+}
