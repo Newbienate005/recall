@@ -52,7 +52,7 @@ Search filters: `tag:exam1`, `is:flagged`, `is:due`, `is:new`, `is:reverse`. You
 - New cards go through learning steps of 1 min and then 10 min. **Again** brings a card back in about a minute, in the same session.
 - Graduated cards: Good gives 1 day, then the interval × ease (starting ease 2.5). Easy gives 4 days and raises ease. Hard gives ×1.2 and lowers ease.
 - Forgetting a review card halves its interval, lowers ease by 0.2, and puts it back into a 10-minute relearning step.
-- Each deck has its own daily limits for new cards and reviews (⚙ on the deck).
+- Each deck has its own daily limits for new cards and reviews (the sliders icon next to the deck name).
 - A new day starts at 4 am.
 - **Cram** ignores the schedule entirely and never changes your review dates.
 
